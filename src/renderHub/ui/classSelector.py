@@ -9,6 +9,72 @@ from PySide6 import QtWidgets, QtCore
 import nuke
 
 
+class SmartCompleterProxyModel(QtCore.QSortFilterProxyModel):
+    """
+    Custom proxy model for QCompleter that sorts results by match quality.
+
+    Sorting priority:
+    1. Exact matches (case-insensitive)
+    2. Starts with the pattern (case-insensitive)
+    3. Contains the pattern (case-insensitive)
+    4. Alphabetically within each category
+    """
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._filter_pattern = ""
+        self.setFilterCaseSensitivity(QtCore.Qt.CaseInsensitive)
+        self.setSortCaseSensitivity(QtCore.Qt.CaseInsensitive)
+
+    def set_filter_pattern(self, pattern):
+        """Set the current filter pattern for smart sorting."""
+        self._filter_pattern = pattern.lower()
+        self.invalidate()
+
+    def lessThan(self, left, right):
+        """
+        Custom comparison for sorting completion results.
+
+        Returns True if left item should come before right item.
+        """
+        if not self._filter_pattern:
+            # No filter, use alphabetical sorting
+            return super().lessThan(left, right)
+
+        left_text = self.sourceModel().data(left, QtCore.Qt.DisplayRole).lower()
+        right_text = self.sourceModel().data(right, QtCore.Qt.DisplayRole).lower()
+
+        # Calculate match priority (lower is better)
+        left_priority = self._get_match_priority(left_text)
+        right_priority = self._get_match_priority(right_text)
+
+        # Compare priorities
+        if left_priority != right_priority:
+            return left_priority < right_priority
+
+        # Same priority, sort alphabetically
+        return left_text < right_text
+
+    def _get_match_priority(self, text):
+        """
+        Get the match priority for a text string.
+
+        Returns:
+            0: Exact match
+            1: Starts with pattern
+            2: Contains pattern
+            3: No match
+        """
+        if text == self._filter_pattern:
+            return 0  # Exact match
+        elif text.startswith(self._filter_pattern):
+            return 1  # Starts with
+        elif self._filter_pattern in text:
+            return 2  # Contains
+        else:
+            return 3  # No match
+
+
 class ClassSelectorDialog(QtWidgets.QDialog):
     """
     Dialog for selecting a Nuke node class with autocomplete functionality.
@@ -45,6 +111,7 @@ class ClassSelectorDialog(QtWidgets.QDialog):
         self._ok_button = None
         self._cancel_button = None
         self._completer = None
+        self._proxy_model = None
 
         # Load node types from Nuke
         self._load_node_types()
@@ -132,16 +199,24 @@ class ClassSelectorDialog(QtWidgets.QDialog):
 
     def _setup_completer(self):
         """
-        Setup QCompleter for autocomplete functionality.
+        Setup QCompleter for autocomplete functionality with smart sorting.
 
         Configures the completer with:
         - Case-insensitive matching
         - Popup completion mode
         - Substring filtering (matches anywhere in the string)
+        - Smart sorting (exact matches and "starts with" matches first)
         - Maximum 15 visible items in dropdown
         """
-        # Create completer with node types list
-        self._completer = QtWidgets.QCompleter(self._node_types, self)
+        # Create string list model with node types
+        string_model = QtCore.QStringListModel(self._node_types, self)
+
+        # Create smart proxy model for intelligent sorting
+        self._proxy_model = SmartCompleterProxyModel(self)
+        self._proxy_model.setSourceModel(string_model)
+
+        # Create completer with proxy model
+        self._completer = QtWidgets.QCompleter(self._proxy_model, self)
 
         # Configure completer properties
         self._completer.setCaseSensitivity(QtCore.Qt.CaseInsensitive)
@@ -157,11 +232,16 @@ class ClassSelectorDialog(QtWidgets.QDialog):
         Validate the input text and enable/disable OK button.
 
         The OK button is enabled only when the input text exactly matches
-        a valid node type (case-insensitive).
+        a valid node type (case-insensitive). Also updates the smart sorting
+        proxy model with the current filter pattern.
 
         Args:
             text: The current text in the line edit
         """
+        # Update proxy model filter pattern for smart sorting
+        if self._proxy_model:
+            self._proxy_model.set_filter_pattern(text)
+
         # Check if text matches a valid node type (case-insensitive)
         is_valid = text.lower() in self._node_types_lower
 
