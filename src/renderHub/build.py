@@ -7,6 +7,7 @@ populating them with work and render versions of target node classes.
 
 import nuke
 from renderHub.logger import getLogger
+from renderHub.node_inputs import get_node_inputs
 
 # Initialize logger for this module
 logger = getLogger(__name__)
@@ -70,22 +71,36 @@ def build_rh_node(group_node, node_class):
         node_color = work_node['tile_color'].value()
         logger.debug(f"Node info: max_inputs={max_inputs}, min_inputs={min_inputs}, optional_start={optional_input_start}")
 
-        # Generate input names
-        # Note: Nuke doesn't expose input label names through Python API
-        # We create descriptive names based on input position and type (required/optional)
-        input_names = []
-        for i in range(max_inputs):
-            if i < min_inputs:
-                # Required input
-                if i == 0:
-                    input_names.append('img')
-                elif i == 1:
-                    input_names.append('mask')
+        # Generate input names from registry or fallback to numbered
+        registered_inputs = get_node_inputs(node_class)
+
+        if registered_inputs:
+            logger.debug(f"Found {len(registered_inputs)} registered inputs for {node_class}")
+            # Use registered input information
+            input_names = []
+            for i in range(max_inputs):
+                if i < len(registered_inputs):
+                    input_info = registered_inputs[i]
+                    input_name = input_info['name']
+
+                    # Check if this is an unnamed input (numeric string)
+                    if input_name.isdigit():
+                        # Unnamed input, use fallback naming
+                        input_names.append(f'input{i}')
+                        logger.debug(f"Input {i} is unnamed in docs, using fallback: input{i}")
+                    else:
+                        # Named input, use registered name
+                        input_names.append(input_name)
+                        optional_marker = ' (optional)' if input_info['optional'] else ''
+                        logger.debug(f"Input {i}: {input_name}{optional_marker}")
                 else:
+                    # More inputs than registered, fallback to numbered
                     input_names.append(f'input{i}')
-            else:
-                # Optional input (starts at optionalInput index)
-                input_names.append(f'optional{i - optional_input_start}')
+                    logger.debug(f"Input {i} not in registry, using fallback name: input{i}")
+        else:
+            # No registered inputs, use numbered naming
+            logger.debug(f"No registered inputs for {node_class}, using numbered naming")
+            input_names = [f'input{i}' for i in range(max_inputs)]
 
         # Step 4: Create Input nodes matching the target node's inputs
         logger.debug(f"Creating {len(input_names)} Input nodes")
