@@ -15,8 +15,15 @@ render-hub-gsv/
 │   └── renderHub/          # Main Python package
 │       ├── __init__.py     # Package initialization
 │       ├── callbacks.py    # Node callback functions
+│       ├── build.py        # RH_Node build/conversion logic
+│       ├── logger.py       # Logging system
+│       ├── node_inputs.py  # Node input name registry
 │       └── ui/             # User interface components
 │           └── classSelector.py  # Node type selection dialog
+├── scripts/                # Utility scripts
+│   ├── scan_inputs.py      # Documentation scanner
+│   ├── requirements.txt    # Script dependencies
+│   └── venv/               # Virtual environment
 ├── LICENSE                 # MIT License
 └── README.md              # Project documentation
 ```
@@ -71,7 +78,66 @@ Users need to:
 - **`nuke/init.py`**: Initializes the plugin when Nuke starts
 - **`nuke/menu.py`**: Adds menu items and node creation commands
 - **`src/renderHub/callbacks.py`**: Contains node creation callbacks and GSV setup
+- **`src/renderHub/build.py`**: Handles RH_Node build and conversion logic
+- **`src/renderHub/logger.py`**: Logging system for debugging and monitoring
+- **`src/renderHub/node_inputs.py`**: Registry of node input names (auto-generated)
 - **`src/renderHub/ui/classSelector.py`**: Dialog for selecting node types
+
+## Logging System
+
+RenderHub includes a custom logging system based on NkScriptEditor's design. The logger outputs to both console and Nuke's Script Editor.
+
+### Using the Logger
+
+```python
+from renderHub.logger import getLogger
+
+# Create logger for your module
+logger = getLogger(__name__)
+
+# Log at different levels
+logger.debug("Detailed debug information")
+logger.info("General information")
+logger.warning("Warning message")
+logger.error("Error occurred")
+logger.critical("Critical issue")
+```
+
+### Log Levels
+
+Default level is `INFO`. Can be changed via:
+
+1. **Environment variable:**
+   ```bash
+   export RENDERHUB_LOG_LEVEL=DEBUG
+   ```
+
+2. **Programmatically:**
+   ```python
+   from renderHub.logger import setLogLevel
+   setLogLevel("DEBUG")  # or logging.DEBUG
+   ```
+
+### Log Format
+
+```
+HH:MM:SS - LEVEL:RH:module.name: message
+```
+
+Example:
+```
+12:34:56 - INFO:RH:renderHub.callbacks: Building RH_Blur from node: Group1
+12:34:56 - DEBUG:RH:renderHub.build: Creating work node: Blur_work
+12:34:56 - DEBUG:RH:renderHub.build: Creating render node: Blur_render
+```
+
+### Available Log Levels
+
+- `DEBUG` - Detailed information for diagnosing problems
+- `INFO` - Confirmation that things are working as expected (default)
+- `WARNING` - Something unexpected happened, but the software is still working
+- `ERROR` - A serious problem occurred, function couldn't complete
+- `CRITICAL` - A very serious error, the program may not be able to continue
 
 ## Current Status
 
