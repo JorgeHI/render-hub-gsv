@@ -20,11 +20,17 @@ def build_rh_node(group_node, node_class):
     Process:
     1. Creates two instances of the target node class (work and render versions)
     2. Connects them to VariableSwitch (work to input 0, render to input 1)
-    3. Gets node info from one of the created nodes
-    4. Creates Input nodes matching the target node's inputs (including optional)
+    3. Gets node info from one of the created nodes (max_inputs, min_inputs, optional_input_start, color)
+    4. Creates Input nodes matching the target node's inputs (including optional inputs)
+       - Optional inputs (index >= optional_input_start) appear on the right side
+       - Required inputs (index < optional_input_start) appear on the left/bottom
     5. Connects each Input to both work and render nodes
     6. Updates group color to match target node class
     7. Renames group to RH_{nodeClass}
+
+    Note: The Group's minInputs(), maxInputs(), and optionalInput() properties are
+    automatically configured by Nuke based on the Input nodes created inside.
+    These are read-only properties with no setter methods in the Python API.
 
     Args:
         group_node: The RH_Node group to populate
@@ -70,6 +76,8 @@ def build_rh_node(group_node, node_class):
         optional_input_start = work_node.optionalInput()
         node_color = work_node['tile_color'].value()
         logger.debug(f"Node info: max_inputs={max_inputs}, min_inputs={min_inputs}, optional_start={optional_input_start}")
+        logger.debug(f"  Inputs 0-{optional_input_start-1} are required (left side)")
+        logger.debug(f"  Inputs {optional_input_start}+ are optional (right side)")
 
         # Generate input names from registry or fallback to numbered
         registered_inputs = get_node_inputs(node_class)
@@ -103,6 +111,13 @@ def build_rh_node(group_node, node_class):
             input_names = [f'input{i}' for i in range(max_inputs)]
 
         # Step 4: Create Input nodes matching the target node's inputs
+        # Note: The Group's minimum/maximum inputs are automatically determined
+        # by the Input nodes created inside. Nuke has no setter methods for these
+        # properties on Groups in the Python API.
+        #
+        # Optional inputs (index >= optional_input_start) will automatically be
+        # drawn on the right side of the Group node, while required inputs
+        # (index < optional_input_start) appear on the left/bottom.
         logger.debug(f"Creating {len(input_names)} Input nodes")
         input_nodes = []
         for i, input_name in enumerate(input_names):
@@ -110,12 +125,16 @@ def build_rh_node(group_node, node_class):
             input_node = nuke.nodes.Input()
             input_node.setName(input_name)
 
-            # Set the input index/number
+            # Set the input index/number (hidden knob that determines input order)
             if 'number' in input_node.knobs():
                 input_node['number'].setValue(i)
 
             input_nodes.append(input_node)
-            logger.debug(f"  Created Input {i}: {input_name}")
+
+            # Log whether this input is optional
+            is_optional = i >= optional_input_start
+            optional_marker = ' (optional - right side)' if is_optional else ' (required - left side)'
+            logger.debug(f"  Created Input {i}: {input_name}{optional_marker}")
 
         # Step 5: Connect each Input to both work and render nodes
         logger.debug(f"Connecting {len(input_nodes)} inputs to work and render nodes")
@@ -126,6 +145,11 @@ def build_rh_node(group_node, node_class):
 
     # Step 6: Update group properties (outside 'with' context)
     logger.debug("Updating group properties")
+
+    # Note: The Group's minInputs(), maxInputs(), and optionalInput() are now
+    # automatically configured by Nuke based on the Input nodes created inside.
+    # These properties are read-only and cannot be set via Python API.
+    logger.debug(f"Group now has {group_node.maxInputs()} inputs (min: {group_node.minInputs()}, optional from: {group_node.optionalInput()})")
 
     # Set node color to match target node class
     if 'tile_color' in group_node.knobs():

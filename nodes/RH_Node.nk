@@ -1,0 +1,35 @@
+set cut_paste_input [stack 0]
+version 16.0 v1
+Group {
+inputs 0
+name RH_Node
+onCreate "from renderHub import callbacks; callbacks.on_create_callback()"
+selected true
+disable_group_view true
+addUserKnob {20 data +INVISIBLE}
+addUserKnob {6 newNode +STARTLINE}
+newNode True
+addUserKnob {1 node t "The node type name"}
+node RH_Node
+addUserKnob {1 version t "The version of the node."}
+version 0.1.0
+}
+VariableSwitch {
+inputs 0
+variable {
+ {1}
+ "None\t "
+ "RH.mode\tmode"
+}
+patterns "i0 work
+i1 render"
+name VariableSwitch
+xpos 238
+ypos -21
+}
+Output {
+name Output1
+xpos 238
+ypos 23
+}
+end_group

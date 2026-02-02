@@ -1,0 +1,47 @@
+set cut_paste_input [stack 0]
+version 17.0 v1.426035b
+push $cut_paste_input
+Group {
+name RH_Switch
+selected true
+xpos 133
+ypos -106
+disable_group_view true
+addUserKnob {20 rh_switch l "RH Switch"}
+addUserKnob {1 node t "The node type" +INVISIBLE}
+node RH_Switch
+addUserKnob {1 version t "The node version" +INVISIBLE}
+version 0.1.0
+}
+Input {
+inputs 0
+name render
+xpos 180
+ypos -57
+number 1
+}
+Input {
+inputs 0
+name work
+xpos 290
+ypos -57
+}
+VariableSwitch {
+inputs 2
+variable {
+ {1}
+ "None\t "
+ "RH.mode\tmode"
+}
+patterns "i0 work
+i1 render"
+name VariableSwitch
+xpos 238
+ypos -1
+}
+Output {
+name Output1
+xpos 238
+ypos 23
+}
+end_group
